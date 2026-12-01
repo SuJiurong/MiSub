@@ -13,7 +13,14 @@ describe('Clash/sing-box subscription smoke invariants', () => {
             const clash = yaml.load(generateBuiltinClashConfig(NODE, options));
             const singbox = JSON.parse(generateBuiltinSingboxConfig(NODE, options));
 
+            expect(clash).not.toHaveProperty('dns');
             expect(() => validateClashConfig(clash, mode)).not.toThrow();
+            const withDns = yaml.load(generateBuiltinClashConfig(NODE, {
+                ...options,
+                customDnsOverride: 'foreign: [https://8.8.8.8/dns-query]',
+            }));
+            expect(withDns).toHaveProperty('dns');
+            expect(() => validateClashConfig(withDns, mode)).not.toThrow();
             expect(() => validateSingboxConfig(singbox, mode)).not.toThrow();
         });
     }

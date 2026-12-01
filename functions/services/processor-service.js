@@ -19,7 +19,8 @@ import { resolveRuleTemplateSource } from '../modules/rule-template-handler.js';
 import { base64EncodeUtf8 } from '../modules/utils.js';
 import yaml from 'js-yaml';
 import { urlsToClashProxies } from '../utils/url-to-clash.js';
-import { hasDnsOverride, resolveSafeDnsConfig } from '../modules/subscription/safe-dns.js';
+import { hasDnsOverride } from '../modules/subscription/safe-dns.js';
+import { applyClashDnsOverride } from '../modules/subscription/clash-dns.js';
 import { applyMihomoChainProxyToClashConfig } from '../modules/subscription/mihomo-chain-proxy.js';
 
 function getTemplateExtension(templateUrl) {
@@ -133,25 +134,16 @@ export function renderClashYamlProfileTemplate(templateText, nodeList, options =
         });
     }
 
-    const shouldIncludeDns = hasDnsOverride(config.dns) || hasDnsOverride(options.customDnsOverride);
-    const dnsSource = hasDnsOverride(config.dns) ? config.dns : options.customDnsOverride || '';
-    const { dns: _ignoredDns, ...configWithoutDns } = config;
+    const dnsSource = hasDnsOverride(config.dns) ? config.dns : options.customDnsOverride;
+    applyClashDnsOverride(config, dnsSource, { mode: options.dnsMode });
 
     return yaml.dump(
         {
-            ...configWithoutDns,
+            ...config,
             'allow-lan': false,
             'bind-address': '127.0.0.1',
             ipv6: false,
             'external-controller': '127.0.0.1:9090',
-            ...(shouldIncludeDns
-                ? {
-                      dns: resolveSafeDnsConfig(dnsSource, {
-                          mode: options.dnsMode,
-                          proxyGroup: '🌐 DNS 出口',
-                      }),
-                  }
-                : {}),
             proxies: config.proxies,
         },
         {
@@ -281,6 +273,7 @@ export class ProcessorService {
                     isMeta: builtinOptions.isMeta,
                     customDnsOverride: builtinOptions.customDnsOverride || '',
                     dnsMode: builtinOptions.dnsMode || 'clean',
+                    isChinaClient: builtinOptions.isChinaClient,
                 };
 
                 switch (targetFormat) {

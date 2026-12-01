@@ -41,6 +41,7 @@ describe('Clash 内置生成器', () => {
         expect(withoutDns['allow-lan']).toBe(false);
         expect(withoutDns['bind-address']).toBe('127.0.0.1');
         expect(withoutDns['external-controller']).toBe('127.0.0.1:9090');
+        expect(withoutDns.sniffer?.enable).toBe(true);
         expect(withoutDns.dns).toBeUndefined();
         expect(withoutDns['proxy-groups']?.some((group) => group.name === '🌐 DNS 出口')).toBe(false);
 
@@ -55,13 +56,12 @@ describe('Clash 内置生成器', () => {
         expect(withDns.dns.ipv6).toBe(false);
         expect(withDns.dns['enhanced-mode']).toBe('fake-ip');
         expect(withDns.dns['respect-rules']).toBe(true);
-        expect(withDns.dns.nameserver).toContain('udp://dns.google:53#🌐 DNS 出口');
+        expect(withDns.dns.nameserver).toContain('https://dns.google/dns-query#🌐 DNS 出口');
         expect(withDns.dns['nameserver-policy']['geosite:cn']).toEqual([
             '223.5.5.5',
             '119.29.29.29',
         ]);
-        // 覆写内容未引用 DNS 出口组时，不强制保留该组
-        expect(withDns['proxy-groups']?.some((group) => group.name === '🌐 DNS 出口')).toBe(false);
+        expect(withDns['proxy-groups']?.some((group) => group.name === '🌐 DNS 出口')).toBe(true);
     });
 
     it('should render SS v2ray-plugin mux as a boolean for Clash compatibility', () => {

@@ -27,13 +27,10 @@ function assertNoLoopbackNodes(nodes, label) {
 function assertDnsMode(values, mode, label) {
     const servers = array(values);
     assert(servers.length > 0, `${label} has no DNS servers`);
-    if (mode === 'clean') {
-        assert(servers.every(server => /^udp:\/\//i.test(String(server))), `${label} clean mode is not plaintext UDP`);
-        assert(servers.every(server => !/^https?:\/\//i.test(String(server))), `${label} clean mode contains encrypted DNS`);
-    } else {
-        assert(servers.every(server => /^(?:https|tls):\/\//i.test(String(server))), `${label} polluted mode is not encrypted DNS`);
-        assert(servers.every(server => String(server).endsWith(`#${DNS_PROXY_GROUP}`)), `${label} polluted DNS is not proxied`);
-    }
+    // 境外解析统一为走代理出口的加密 DoH（IP 型地址免引导解析），
+    // clean/polluted 的差异仅在于 fallback 策略，不再降级为明文 UDP
+    assert(servers.every(server => /^(?:https|tls):\/\//i.test(String(server))), `${label} foreign DNS is not encrypted DoH`);
+    assert(servers.every(server => String(server).endsWith(`#${DNS_PROXY_GROUP}`)), `${label} foreign DNS is not proxied`);
 }
 
 export function validateClashConfig(config, mode) {
@@ -43,12 +40,18 @@ export function validateClashConfig(config, mode) {
     assert(config['bind-address'] === '127.0.0.1', 'Clash bind address is not loopback-only');
     assert(config['external-controller'] === '127.0.0.1:9090', 'Clash controller is not loopback-only');
 
-    const dns = config.dns || {};
-    assert(dns['enhanced-mode'] === 'fake-ip', 'Clash fake-ip mode is missing');
-    assert(dns['respect-rules'] === true, 'Clash DNS respect-rules is disabled');
-    assertDnsMode(dns.nameserver, mode, 'Clash DNS');
-    if (mode === 'clean') assert(array(dns.fallback).length === 0, 'Clash clean mode has fallback DNS');
-    assert(array(dns['nameserver-policy']?.['geosite:cn']).length > 0, 'Clash geosite:cn DNS policy is missing');
+    const hasDnsGroup = array(config['proxy-groups']).some(group => group.name === DNS_PROXY_GROUP);
+    if (Object.hasOwn(config, 'dns')) {
+        const dns = config.dns;
+        assert(dns?.['enhanced-mode'] === 'fake-ip', 'Clash fake-ip mode is missing');
+        assert(dns['respect-rules'] === true, 'Clash DNS respect-rules is disabled');
+        assertDnsMode(dns.nameserver, mode, 'Clash DNS');
+        assert(hasDnsGroup, 'Clash DNS proxy group is missing');
+        if (mode === 'clean') assert(array(dns.fallback).length === 0, 'Clash clean mode has fallback DNS');
+        assert(array(dns['nameserver-policy']?.['geosite:cn']).length > 0, 'Clash geosite:cn DNS policy is missing');
+    } else {
+        assert(!hasDnsGroup, 'Clash has a DNS proxy group without DNS');
+    }
 
     assertNoLoopbackNodes(config.proxies, 'Clash');
     const aiGroups = array(config['proxy-groups']).filter(group => String(group?.name || '').startsWith('🤖'));

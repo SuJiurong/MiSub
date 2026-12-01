@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderClashFromIniTemplate } from '../../functions/modules/subscription/template-pipeline.js';
 import { generateBuiltinClashConfig } from '../../functions/modules/subscription/builtin-clash-generator.js';
+import { renderClashYamlProfileTemplate } from '../../functions/services/processor-service.js';
 import {
     resolveSafeDnsConfig,
     DNS_PROXY_GROUP,
@@ -50,6 +51,27 @@ const userCustomDnsYaml = [
 ].join('\n');
 
 describe('Custom template isolation & Custom DNS override', () => {
+    it.each([
+        ['builtin', options => generateBuiltinClashConfig(sampleNodeList, options)],
+        ['INI', options => renderClashFromIniTemplate(customIniTemplate, { nodeList: sampleNodeList, ...options })],
+        ['YAML', options => renderClashYamlProfileTemplate('proxy-groups: []\nrules: [MATCH]', sampleNodeList, options)],
+    ])('%s only emits the DNS exit group when the rendered override uses it', (_format, render) => {
+        for (const [override, needsGroup] of [
+            ['   ', false],
+            [userCustomDnsYaml, false],
+            [{ enable: true, nameserver: [`https://1.1.1.1/dns-query#${DNS_PROXY_GROUP}`] }, true],
+        ]) {
+            const config = yaml.load(render({ customDnsOverride: override }));
+            expect(Object.hasOwn(config, 'dns')).toBe(override !== '   ');
+            const groups = config['proxy-groups'].filter(group => group.name === DNS_PROXY_GROUP);
+            expect(groups).toHaveLength(needsGroup ? 1 : 0);
+            if (needsGroup) {
+                expect(config.dns.nameserver).toEqual(override.nameserver);
+                expect(groups[0].proxies).toContain(config.proxies[0].name);
+            }
+        }
+    });
+
     it('does not inject AI groups or AI domain rules in custom template mode, and omits Clash DNS when no custom DNS is configured', () => {
         const output = renderClashFromIniTemplate(customIniTemplate, {
             nodeList: sampleNodeList,
