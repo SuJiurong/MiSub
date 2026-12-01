@@ -51,6 +51,12 @@ function parseOverride(raw) {
     }
 }
 
+export function hasDnsOverride(raw) {
+    if (isObject(raw)) return Object.keys(raw).length > 0;
+    if (typeof raw !== 'string') return false;
+    return Boolean(raw.trim());
+}
+
 function normalizeMode(value) {
     return String(value || '')
         .trim()

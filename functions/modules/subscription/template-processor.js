@@ -413,8 +413,8 @@ export function applySmartModelOptimizations(model) {
     resolveGroupFilters(model);
 
     // 2. DNS 出口策略组注入：
-    // 只要没用自定义 DNS（使用作者默认 Safe DNS），就保证注入 DNS 出口策略组；
-    // 只要自定义配置了 DNS，就不跟随注入 DNS 出口策略组。
+    // 没有自定义 DNS 时注入出口组，供默认 Safe DNS / sing-box 使用；
+    // Clash 是否真正输出 dns 段由渲染器按 customDnsOverride 决定。
     const hasCustomDns = Boolean(
         model.settings?.customDnsOverride && String(model.settings.customDnsOverride).trim()
     );

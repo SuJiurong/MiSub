@@ -1,7 +1,7 @@
 import yaml from 'js-yaml';
 import { clashFix } from '../../../utils/format-utils.js';
 import { normalizeUnifiedTemplateModel } from '../template-model.js';
-import { DNS_PROXY_GROUP, resolveSafeDnsConfig } from '../safe-dns.js';
+import { DNS_PROXY_GROUP, hasDnsOverride, resolveSafeDnsConfig } from '../safe-dns.js';
 import { applyMihomoChainProxy } from '../mihomo-chain-proxy.js';
 
 function mapGroupType(type) {
@@ -227,6 +227,7 @@ export function renderClashFromTemplateModel(model) {
         };
     });
 
+    const shouldIncludeDns = hasDnsOverride(normalizedModel.settings?.customDnsOverride);
     const config = {
         'mixed-port': 7890,
         'allow-lan': false,
@@ -235,16 +236,21 @@ export function renderClashFromTemplateModel(model) {
         mode: 'rule',
         'log-level': 'info',
         'external-controller': '127.0.0.1:9090',
-        dns: resolveSafeDnsConfig(normalizedModel.settings?.customDnsOverride, {
-            mode: normalizedModel.settings?.dnsMode,
-            proxyGroup: DNS_PROXY_GROUP,
-        }),
+        ...(shouldIncludeDns
+            ? {
+                  dns: resolveSafeDnsConfig(normalizedModel.settings?.customDnsOverride, {
+                      mode: normalizedModel.settings?.dnsMode,
+                      proxyGroup: DNS_PROXY_GROUP,
+                  }),
+              }
+            : {}),
         proxies: normalizedModel.proxies,
         'proxy-groups': normalizedModel.groups
             .filter(
                 (group) =>
-                    (Array.isArray(group.members) && group.members.length > 0) ||
-                    (Array.isArray(group.filters) && group.filters.length > 0)
+                    (shouldIncludeDns || group.name !== DNS_PROXY_GROUP) &&
+                    ((Array.isArray(group.members) && group.members.length > 0) ||
+                        (Array.isArray(group.filters) && group.filters.length > 0))
             )
             .map((group) => {
                 return {

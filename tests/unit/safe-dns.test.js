@@ -2,11 +2,20 @@ import { describe, expect, it } from 'vitest';
 import {
     DNS_PROXY_GROUP,
     buildSingboxDnsConfig,
+    hasDnsOverride,
     resolveDnsPolicy,
     resolveSafeDnsConfig,
 } from '../../functions/modules/subscription/safe-dns.js';
 
 describe('shared split DNS policy', () => {
+    it('treats blank customDnsOverride as disabled', () => {
+        expect(hasDnsOverride('')).toBe(false);
+        expect(hasDnsOverride('   ')).toBe(false);
+        expect(hasDnsOverride({})).toBe(false);
+        expect(hasDnsOverride('nameserver:\n  - 1.1.1.1')).toBe(true);
+        expect(hasDnsOverride({ nameserver: ['1.1.1.1'] })).toBe(true);
+    });
+
     it('routes domestic names directly and foreign names through the proxy group in clean mode', () => {
         const dns = resolveSafeDnsConfig('');
 

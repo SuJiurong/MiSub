@@ -7,7 +7,7 @@
 import { urlsToClashProxies } from '../../utils/url-to-clash.js';
 import { getUniqueName } from './name-utils.js';
 import { isMetaCore } from './user-agent-utils.js';
-import { DNS_PROXY_GROUP, resolveSafeDnsConfig } from './safe-dns.js';
+import { DNS_PROXY_GROUP, hasDnsOverride, resolveSafeDnsConfig } from './safe-dns.js';
 import {
     POLICY_GROUPS,
     RULE_SETS,
@@ -205,19 +205,19 @@ export function generateBuiltinClashConfig(nodeList, options = {}) {
             proxyGroups = relayConfig.proxyGroups;
         }
 
-        if (options.customDnsOverride && String(options.customDnsOverride).trim()) {
-            const hasDnsExit = String(options.customDnsOverride).includes(DNS_PROXY_GROUP);
-            if (!hasDnsExit) {
-                proxyGroups = proxyGroups.filter((g) => g.name !== DNS_PROXY_GROUP);
-            }
+        // 仅在显式配置 DNS 覆写时注入 dns；否则交给客户端默认 DNS，行为接近纯节点订阅。
+        const shouldIncludeDns = hasDnsOverride(options.customDnsOverride);
+        const hasDnsExit = shouldIncludeDns && String(options.customDnsOverride).includes(DNS_PROXY_GROUP);
+        if (!hasDnsExit) {
+            proxyGroups = proxyGroups.filter((g) => g.name !== DNS_PROXY_GROUP);
         }
-
-        // 基础配置：安全默认值，不再依赖 KV 覆盖才能避免 DNS 递归。
-        const dnsConfig = resolveSafeDnsConfig(options.customDnsOverride || '', {
-            mode: options.dnsMode,
-            proxyGroup: DNS_PROXY_GROUP,
-            subscriptionDnsPolicies: options.subscriptionDnsPolicies || [],
-        });
+        const dnsConfig = shouldIncludeDns
+            ? resolveSafeDnsConfig(options.customDnsOverride || '', {
+                  mode: options.dnsMode,
+                  proxyGroup: DNS_PROXY_GROUP,
+                  subscriptionDnsPolicies: options.subscriptionDnsPolicies || [],
+              })
+            : null;
 
         const config = {
             'mixed-port': 7890,
@@ -228,7 +228,7 @@ export function generateBuiltinClashConfig(nodeList, options = {}) {
             'log-level': 'info',
             'external-controller': '127.0.0.1:9090',
 
-            dns: dnsConfig,
+            ...(dnsConfig ? { dns: dnsConfig } : {}),
 
             proxies: publicProxies,
             profile: {

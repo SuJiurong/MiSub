@@ -31,27 +31,39 @@ describe('Clash 内置生成器', () => {
         expect(result).toContain('TestSS');
     });
 
-    it('应使用安全 DNS 默认值并过滤本机伪节点', () => {
-        const result = generateBuiltinClashConfig(
-            ['trojan://fake@127.0.0.1:443#伪节点', 'trojan://real@example.com:443#真实节点'].join(
-                '\n'
-            )
+    it('未配置 DNS 覆写时不内置 dns，配置后才注入安全 DNS', () => {
+        const withoutOverride = generateBuiltinClashConfig(
+            ['trojan://fake@127.0.0.1:443#伪节点', 'trojan://real@example.com:443#真实节点'].join('\n')
         );
-        const parsed = yaml.load(result);
+        const withoutDns = yaml.load(withoutOverride);
 
-        expect(parsed.proxies.map((proxy) => proxy.server)).toEqual(['example.com']);
-        expect(parsed['allow-lan']).toBe(false);
-        expect(parsed['bind-address']).toBe('127.0.0.1');
-        expect(parsed['external-controller']).toBe('127.0.0.1:9090');
-        expect(parsed.dns.ipv6).toBe(false);
-        expect(parsed.dns['enhanced-mode']).toBe('fake-ip');
-        expect(parsed.dns['respect-rules']).toBe(true);
-        expect(parsed.dns.nameserver).toContain('udp://8.8.8.8:53#🌐 DNS 出口');
-        expect(parsed.dns['nameserver-policy']['geosite:cn']).toEqual([
+        expect(withoutDns.proxies.map((proxy) => proxy.server)).toEqual(['example.com']);
+        expect(withoutDns['allow-lan']).toBe(false);
+        expect(withoutDns['bind-address']).toBe('127.0.0.1');
+        expect(withoutDns['external-controller']).toBe('127.0.0.1:9090');
+        expect(withoutDns.dns).toBeUndefined();
+        expect(withoutDns['proxy-groups']?.some((group) => group.name === '🌐 DNS 出口')).toBe(false);
+
+        const withOverride = generateBuiltinClashConfig(
+            ['trojan://real@example.com:443#真实节点'].join('\n'),
+            {
+                customDnsOverride: 'nameserver:\n  - https://dns.google/dns-query',
+            }
+        );
+        const withDns = yaml.load(withOverride);
+
+        expect(withDns.dns.ipv6).toBe(false);
+        expect(withDns.dns['enhanced-mode']).toBe('fake-ip');
+        expect(withDns.dns['respect-rules']).toBe(true);
+        expect(withDns.dns.nameserver).toContain('udp://dns.google:53#🌐 DNS 出口');
+        expect(withDns.dns['nameserver-policy']['geosite:cn']).toEqual([
             '223.5.5.5',
             '119.29.29.29',
         ]);
+        // 覆写内容未引用 DNS 出口组时，不强制保留该组
+        expect(withDns['proxy-groups']?.some((group) => group.name === '🌐 DNS 出口')).toBe(false);
     });
+
     it('should render SS v2ray-plugin mux as a boolean for Clash compatibility', () => {
         const node =
             'ss://MjAyMi1ibGFrZTMtYWVzLTI1Ni1nY206TldSak1UVmxNVFZtTWpnMU5HRTVaRGsxT1dJd1pUUm1ZbVJrTnpkaU5qTT0@cf.090227.xyz:8080?plugin=v2ray-plugin%3Bmode%3Dwebsocket%3Bhost%3Dss.2227tsj.workers.dev%3Bpath%3D%2F%3Fenc%5C%3D2022-blake3-aes-256-gcm%3Bmux%3D0#2022-blake3-aes-256-gcm';

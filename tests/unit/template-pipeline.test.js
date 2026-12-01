@@ -268,9 +268,9 @@ MATCH,🚀 节点选择
         expect(groupNames).not.toContain('🤖 Claude');
         expect(groupNames).not.toContain('🤖 智能 AI');
         expect(groupNames).not.toContain('🤖 AI 自动');
-        expect(parsed['proxy-groups'].find(group => group.name === DNS_PROXY_GROUP)?.hidden).toBe(true);
+        expect(parsed.dns).toBeUndefined();
+        expect(groupNames).not.toContain(DNS_PROXY_GROUP);
         expect(parsed['proxy-groups']
-            .filter(group => group.name !== DNS_PROXY_GROUP)
             .every(group => !group.proxies?.includes(DNS_PROXY_GROUP))).toBe(true);
     });
 
@@ -358,7 +358,7 @@ MATCH,Main
         expect(parsed.rules).not.toContain('DOMAIN-SUFFIX,anthropic.com,🤖 Claude');
     });
 
-    it('hides the DNS proxy group and does not nest it inside other groups for custom presets', () => {
+    it('does not inject DNS or DNS proxy group for custom presets without DNS override', () => {
         const proxies = [
             { name: 'HK-01', type: 'trojan', server: '1.1.1.1', port: 443, password: 'pass' },
             { name: 'JP-01', type: 'trojan', server: '2.2.2.2', port: 443, password: 'pass' }
@@ -384,10 +384,8 @@ MATCH,🚀 节点选择
         const selectGroup = parsed['proxy-groups'].find(group => group.name === '🚀 节点选择');
         const autoGroup = parsed['proxy-groups'].find(group => group.name === '♻️ 自动选择');
 
-        expect(dnsGroup).toBeTruthy();
-        expect(dnsGroup.hidden).toBe(true);
-        expect(dnsGroup.proxies).toEqual(expect.arrayContaining(['HK-01', 'JP-01']));
-        expect(parsed.dns.nameserver.every(server => String(server).endsWith(`#${DNS_PROXY_GROUP}`))).toBe(true);
+        expect(dnsGroup).toBeUndefined();
+        expect(parsed.dns).toBeUndefined();
         expect(selectGroup.proxies).not.toContain(DNS_PROXY_GROUP);
         expect(autoGroup.proxies).not.toContain(DNS_PROXY_GROUP);
         expect(parsed['proxy-groups']

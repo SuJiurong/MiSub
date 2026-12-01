@@ -150,7 +150,7 @@ YAML 模板不应依赖 ShellCrash 专用的 `proxy-providers.chainpool`、`use:
 A: 这是 MiSub 内置引擎的特性。它会自动处理跨平台转换，你只需要使用标准语法（如 `DOMAIN-SUFFIX`），它会根据客户端 UA 自动翻译。
 
 **Q: 我需要手动写 DNS 设置吗？**
-A: **不需要。** 针对 Issue #341 的修复，MiSub 会为所有非内置模板自动注入标准的 DNS 模块（包含 Fake-IP 等设置），确保在路由器上直接可用。
+A: **看需求。** 默认不再自动注入 DNS 模块，行为接近纯节点订阅，DNS 交给客户端处理。只有你在后台填写了 DNS 覆写时，MiSub 才会生成对应的 `dns` 段。
 
 **Q: 策略组名字包含 Emoji 会报错吗？**
 A: 不会。MiSub 完全支持 Emoji。但请确保你引用的策略组名称与 MiSub 生成的名称**完全一致**。

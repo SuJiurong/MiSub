@@ -50,7 +50,7 @@ const userCustomDnsYaml = [
 ].join('\n');
 
 describe('Custom template isolation & Custom DNS override', () => {
-    it('does not inject AI groups or AI domain rules in custom template mode, but keeps default DNS proxy group when no custom DNS is configured', () => {
+    it('does not inject AI groups or AI domain rules in custom template mode, and omits Clash DNS when no custom DNS is configured', () => {
         const output = renderClashFromIniTemplate(customIniTemplate, {
             nodeList: sampleNodeList,
             ruleLevel: 'none',
@@ -64,8 +64,9 @@ describe('Custom template isolation & Custom DNS override', () => {
         );
         expect(aiGroups).toEqual([]);
 
-        // 未配置自定义 DNS，采用作者默认 Safe DNS 时，保留 DNS 出口策略组以供 nameserver 引用
-        expect(groupNames).toContain(DNS_PROXY_GROUP);
+        // 未配置自定义 DNS 时，Clash 输出不内置 dns，也不输出 DNS 出口组
+        expect(parsed.dns).toBeUndefined();
+        expect(groupNames).not.toContain(DNS_PROXY_GROUP);
 
         const rules = parsed.rules || [];
         const hasAiRule = rules.some(
@@ -122,7 +123,7 @@ describe('Custom template isolation & Custom DNS override', () => {
         ]);
     });
 
-    it('still retains AI policy and default safe DNS in standard builtin mode', () => {
+    it('still retains AI policy and omits default Clash DNS in standard builtin mode without override', () => {
         const output = generateBuiltinClashConfig(sampleNodeList, {
             ruleLevel: 'std',
             fileName: 'BuiltinStd',
@@ -130,12 +131,9 @@ describe('Custom template isolation & Custom DNS override', () => {
         const parsed = yaml.load(output);
 
         const groupNames = (parsed['proxy-groups'] || []).map((g) => g.name);
-        expect(groupNames).toContain(DNS_PROXY_GROUP);
+        expect(groupNames).not.toContain(DNS_PROXY_GROUP);
         expect(groupNames).toContain('🤖 AI 自动');
         expect(groupNames).toContain('🤖 OpenAI');
-        expect(parsed.dns.nameserver).toEqual([
-            `udp://8.8.8.8:53#${DNS_PROXY_GROUP}`,
-            `udp://1.1.1.1:53#${DNS_PROXY_GROUP}`,
-        ]);
+        expect(parsed.dns).toBeUndefined();
     });
 });

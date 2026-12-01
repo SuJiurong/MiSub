@@ -19,7 +19,7 @@ import { resolveRuleTemplateSource } from '../modules/rule-template-handler.js';
 import { base64EncodeUtf8 } from '../modules/utils.js';
 import yaml from 'js-yaml';
 import { urlsToClashProxies } from '../utils/url-to-clash.js';
-import { resolveSafeDnsConfig } from '../modules/subscription/safe-dns.js';
+import { hasDnsOverride, resolveSafeDnsConfig } from '../modules/subscription/safe-dns.js';
 import { applyMihomoChainProxyToClashConfig } from '../modules/subscription/mihomo-chain-proxy.js';
 
 function getTemplateExtension(templateUrl) {
@@ -133,17 +133,25 @@ export function renderClashYamlProfileTemplate(templateText, nodeList, options =
         });
     }
 
+    const shouldIncludeDns = hasDnsOverride(config.dns) || hasDnsOverride(options.customDnsOverride);
+    const dnsSource = hasDnsOverride(config.dns) ? config.dns : options.customDnsOverride || '';
+    const { dns: _ignoredDns, ...configWithoutDns } = config;
+
     return yaml.dump(
         {
-            ...config,
+            ...configWithoutDns,
             'allow-lan': false,
             'bind-address': '127.0.0.1',
             ipv6: false,
             'external-controller': '127.0.0.1:9090',
-            dns: resolveSafeDnsConfig(config.dns, {
-                mode: options.dnsMode,
-                proxyGroup: '🌐 DNS 出口',
-            }),
+            ...(shouldIncludeDns
+                ? {
+                      dns: resolveSafeDnsConfig(dnsSource, {
+                          mode: options.dnsMode,
+                          proxyGroup: '🌐 DNS 出口',
+                      }),
+                  }
+                : {}),
             proxies: config.proxies,
         },
         {
