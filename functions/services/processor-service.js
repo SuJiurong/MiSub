@@ -274,6 +274,7 @@ export class ProcessorService {
                     customDnsOverride: builtinOptions.customDnsOverride || '',
                     dnsMode: builtinOptions.dnsMode || 'clean',
                     isChinaClient: builtinOptions.isChinaClient,
+                    singboxLegacy: builtinOptions.singboxLegacy === true,
                 };
 
                 switch (targetFormat) {
